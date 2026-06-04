@@ -1,0 +1,157 @@
+# =============================================================================
+# Docker Compose - Image Generation API v2.0 with GPU Support
+# =============================================================================
+
+services:
+  # Main API service (CPU mode)
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: image-generator-api
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount model cache for persistence
+      - model-cache:/app/.cache/huggingface
+      # Mount generated images
+      - ./backend/static/images:/app/backend/static/images
+      # Mount database for persistence
+      - ./data:/data
+    environment:
+      - DEFAULT_MODEL=sd-1.5
+      - INFERENCE_STEPS=25
+      - LOG_LEVEL=INFO
+      - DB_PATH=/data/image_history.db
+      - HF_HOME=/app/.cache/huggingface
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_VISION_MODEL=${OLLAMA_VISION_MODEL:-llava}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # API with GPU support
+  api-gpu:
+    profiles: ["gpu"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: image-generator-api-gpu
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - model-cache:/app/.cache/huggingface
+      - ./backend/static/images:/app/backend/static/images
+      - ./data:/data
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+      - DEFAULT_MODEL=z-turbo
+      - INFERENCE_STEPS=8
+      - LOG_LEVEL=INFO
+      - DB_PATH=/data/image_history.db
+      - HF_HOME=/app/.cache/huggingface
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_VISION_MODEL=${OLLAMA_VISION_MODEL:-llava}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # Development mode
+  api-dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: image-generator-api-dev
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+    volumes:
+      - model-cache:/app/.cache/huggingface
+      - ./backend/static/images:/app/backend/static/images
+      - ./data:/data
+      # Live code reloading
+      - ./backend:/app/backend
+    environment:
+      - DEFAULT_MODEL=sd-1.5
+      - INFERENCE_STEPS=25
+      - LOG_LEVEL=DEBUG
+      - DB_PATH=/data/image_history.db
+      - HF_HOME=/app/.cache/huggingface
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_VISION_MODEL=${OLLAMA_VISION_MODEL:-llava}
+    restart: unless-stopped
+
+  # Development with GPU
+  api-dev-gpu:
+    profiles: ["dev", "gpu"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: image-generator-api-dev-gpu
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+    volumes:
+      - model-cache:/app/.cache/huggingface
+      - ./backend/static/images:/app/backend/static/images
+      - ./data:/data
+      - ./backend:/app/backend
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+      - DEFAULT_MODEL=z-turbo
+      - INFERENCE_STEPS=8
+      - LOG_LEVEL=DEBUG
+      - DB_PATH=/data/image_history.db
+      - HF_HOME=/app/.cache/huggingface
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_VISION_MODEL=${OLLAMA_VISION_MODEL:-llava}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]
+    restart: unless-stopped
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  model-cache:
+    driver: local
+  ollama:
+    driver: local

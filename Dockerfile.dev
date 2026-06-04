@@ -1,0 +1,54 @@
+# =============================================================================
+# Image Generation API - Development Dockerfile
+# With hot-reload support using uvicorn --reload
+# =============================================================================
+
+FROM nvidia/cuda:12.1.0-runtime-ubuntu22.04
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    python3.10 \
+    python3-pip \
+    python-is-python3 \
+    python3.10-venv \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    curl \
+    git \
+    nano \
+    htop \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1000 appuser
+
+WORKDIR /app
+
+# Install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application
+COPY backend/ ./backend/
+COPY scripts/ ./scripts/
+
+RUN mkdir -p /app/backend/static/images && \
+    mkdir -p /root/.cache/huggingface
+
+RUN mkdir -p /data && chmod -R 777 /data
+
+RUN chown -R appuser:appuser /app
+
+RUN chown -R appuser:appuser /data
+
+USER appuser
+
+# Download model
+RUN bash scripts/download_model.sh
+
+EXPOSE 8000 5678
+
+# Hot-reload entrypoint
+ENTRYPOINT ["bash", "scripts/entrypoint-dev.sh"]

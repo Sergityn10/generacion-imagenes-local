@@ -1,0 +1,44 @@
+# =============================================================================
+# Backend Dependencies - Image Generation API v2.0
+# Supports multiple models including Z-Image Turbo
+# =============================================================================
+
+# Core FastAPI
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+starlette==0.35.1
+
+# PyTorch with CUDA 12.1 support (for GPU acceleration)
+torch==2.2.0
+torchaudio==2.2.0
+torchvision==0.17.0
+
+# Stable Diffusion & Diffusers
+# Pin versions that include ZImagePipeline and stay compatible with torch==2.2.x
+diffusers==0.36.0
+transformers==4.41.2
+accelerate==0.31.0
+safetensors==0.4.2
+
+# For some tokenizers
+sentencepiece==0.2.0
+
+# Hugging Face utilities for model download
+huggingface_hub==0.34.0
+
+# NumPy (pin to 1.x for binary compatibility with torch on py3.10)
+numpy==1.26.4
+
+# Image processing
+Pillow>=10.2.0
+
+# Database
+sqlalchemy>=2.0.25
+
+# HTTP utilities
+python-multipart==0.0.6
+aiofiles>=23.2.1
+httpx>=0.26.0
+
+# Utilities
+python-dotenv>=1.0.0
